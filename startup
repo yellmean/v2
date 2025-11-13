@@ -1,0 +1,23 @@
+#!/usr/bin/env bash
+set -x
+
+HERE=$(cd `dirname $0`; pwd)
+cd ${HERE}
+
+# 依赖
+requirement() {
+  pip list | grep -v 'Package' | grep -v "\------" | awk '{print $1"=="$2}' > requirements.txt
+}
+# 启动 worker
+worker() {
+  celery -A schedule.celery_app worker -l info --max-tasks-per-child 50 --max-memory-per-child 300000 &
+}
+# 启动 beat
+beat() {
+  celery -A schedule.celery_app beat -l info
+}
+
+
+systemctl restart myak-worker-v2.service
+systemctl restart myak-beat-v2.service
+systemctl restart myak-webui-v2.service

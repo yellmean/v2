@@ -1,0 +1,42 @@
+/* 全局样式 */
+html, body {
+  height: 100%;
+  margin: 0;
+  padding: 16px;
+  box-sizing: border-box;
+}
+
+#app {
+  height: 100%;
+}
+
+/* K线图样式 */
+.kline-item {
+  height: 30%;
+  background-size: contain;
+  background-repeat: no-repeat;
+  background-position: center;
+  margin-bottom: 8px;
+}
+
+/* 表格样式 */
+.stock-table {
+  width: 100%;
+  margin-bottom: 20px;
+}
+
+/* 描述项对齐样式 */
+.el-descriptions-item__label {
+  width: 80px !important;
+  text-align: right !important;
+}
+
+.el-descriptions-item__content {
+  padding-left: 10px !important;
+}
+
+/* 侧边栏样式 */
+.el-aside {
+  padding-left: 10px;
+  border-left: 1px solid #eee;
+}

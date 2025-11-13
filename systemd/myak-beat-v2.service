@@ -1,0 +1,26 @@
+[Unit]
+Description=Celery Service
+After=network.target
+
+[Service]
+Type=simple
+User=root
+Group=root
+WorkingDirectory=/opt/myak/v2
+Environment="PATH=/opt/myak/bin:/usr/bin"
+ExecStart=/opt/myak/bin/celery -A schedule.celery_app beat -l info
+
+# 进程崩溃后自动重启
+Restart=always
+RestartSec=10
+# 内存保护（300MB = 314572800 bytes）
+MemoryMax=314572800
+MemoryHigh=300000000
+
+# 日志重定向到syslog
+StandardOutput=syslog
+StandardError=syslog
+SyslogIdentifier=celery
+
+[Install]
+WantedBy=multi-user.target

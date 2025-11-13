@@ -1,0 +1,133 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <title>数据列表</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  
+  <!-- 1. 外部依赖（CDN） -->
+  <link rel="stylesheet" href="//unpkg.com/element-plus/dist/index.css" />
+  <script src="//unpkg.com/vue@3"></script>
+  <script src="//unpkg.com/element-plus"></script>
+  <script src="//unpkg.com/@element-plus/icons-vue"></script>
+  <script src="//unpkg.com/axios"></script>
+  <script src="//unpkg.com/echarts"></script>
+  
+  <!-- 2. 自定义依赖（按依赖顺序加载） -->
+  <link rel="stylesheet" href="/static/css/style.css" /> <!-- 外部样式 -->
+  <script src="/static/js/utils.js"></script>
+  <script src="/static/js/api.js"></script>
+  <script src="/static/js/states.js"></script>
+  <script src="/static/js/computed.js"></script>
+  <script src="/static/js/dataLoader.js"></script>
+  <script src="/static/js/handlers.js"></script>
+  <script src="/static/js/components.js"></script>
+</head>
+<body class="bg-light">
+  <div id="app">
+    <!-- 3. 模板结构（仅保留UI，无逻辑） -->
+    <el-container class="w-full h-full">
+      <!-- 左侧表格区域 -->
+      <el-main style="width: 50%; padding-right: 20px; height: 100%; overflow-y: auto;">
+        <!-- 搜索表单 -->
+        <el-form inline :model="queryForm" class="w-full mb-3" size="small">
+          <el-form-item label="选择日期:">
+      	    <el-date-picker v-model="queryForm.tradeDate" type="date" @change="fetchSummaryData" placeholder="选择一个日期" />
+          </el-form-item>
+          <el-form-item><el-button @click="handleResetSummary" type="default" icon="refresh-left">重置</el-button></el-form-item>
+          <el-form-item><el-button @click="fetchSummaryData" type="primary"><el-icon><refresh /></el-icon>刷新</el-button></el-form-item>
+        </el-form>
+
+        <!-- 股票表格 -->
+	<el-table :data="summaryForDateData" border stripe @cell-click="handleRowHover" height="720" class="stock-table" v-loading="loading" size="small">
+          <el-table-column prop="stockCode" label="股票代码"></el-table-column>
+          <el-table-column prop="stockName" label="股票名称">
+	    <template v-slot:default="scope">
+	      <el-link
+		:href="`https://quote.eastmoney.com/basic/h5chart-iframe.html?code=${scope.row.stockCode}&market=${scope.row.marketCode}&type=r`"
+                target="_blank"
+		icon="Link"
+              >
+	        {{ scope.row.stockName }}
+              </el-link>
+	    </template>
+	  </el-table-column>
+	  <el-table-column prop="buyRealTimes" label="净买数" sortable></el-table-column>
+          <el-table-column prop="buyRealAmount" label="净买额(万)" sortable><template v-slot:default="scope">{{ formatAmount(scope.row.buyRealAmount) }}</template></el-table-column>
+          <el-table-column prop="buyRealPrice" label="净买价"><template v-slot:default="scope">{{ formatNumber(scope.row.buyRealPrice) }}</template></el-table-column>
+          <el-table-column prop="buyTimes" label="买次数" sortable></el-table-column>
+          <el-table-column prop="buyTotalAmount" label="买总额(万)" sortable><template v-slot:default="scope">{{ formatAmount(scope.row.buyTotalAmount) }}</template></el-table-column>
+          <el-table-column prop="sellTimes" label="卖次数" sortable></el-table-column>
+          <el-table-column prop="sellTotalAmount" label="卖总额(万)" sortable><template v-slot:default="scope">{{ formatAmount(scope.row.sellTotalAmount) }}</template></el-table-column>
+          <el-table-column prop="sellTotalAmount" label="卖总额(万)" sortable><template v-slot:default="scope">{{ formatAmount(scope.row.sellTotalAmount) }}</template></el-table-column>
+        </el-table>
+
+        <!-- 分页 -->
+        <el-pagination @current-change="handlePageChangeSummary" :current-page="currentPage" :page-size="queryForm.pageSize" :total="totalCount" layout="prev, pager, next, jumper, total" style="text-align: right;"></el-pagination>
+      </el-main>
+
+      <el-aside style="width: 25%;">
+        <!-- 实时行情区域 -->
+        <el-descriptions class="margin-top" title="实时行情" :column="3" size="small" :style="{ margin: '10px 10px' }">
+          <template #extra><el-button type="primary" size="small" @click="fetchStockRealQuote">刷新</el-button></template>
+          <el-descriptions-item v-for="item in descriptionsItems" :key="item.prop" :label="item.label">{{ formatQuoteData(item.prop, realtimeData[item.prop]) }}</el-descriptions-item>
+        </el-descriptions>
+
+	<el-descriptions class="margin-top" title="经营信息" :column="1" size="small" :style="{ margin: '10px 10px' }">
+	  <el-descriptions-item label="概念:">{{ companyData.bkOriginal }}</el-descriptions-item>
+	  <el-descriptions-item label="主营业务:">{{ companyData.mainBusiness }}</el-descriptions-item>
+	</el-descriptions>
+
+        <!--大单统计区域 ECharts容器（绑定ref） -->
+        <div ref="chartRef" style="width: 100%; height: 200px;"></div>
+	<!--<div ref="chart1Ref" style="width: 100%; height: 200px;"></div>-->
+
+      </el-aside>
+
+      <!-- 右侧K线区域 -->
+      <el-aside style="width: 25%;">
+        <h5>K 线预览</h5>
+        <div class="kline-item border rounded" :style="{ backgroundImage: `url(${klineUrls.minute})` }"></div>
+        <div class="kline-item border rounded" :style="{ backgroundImage: `url(${klineUrls.day})` }"></div>
+        <div class="kline-item border rounded" :style="{ backgroundImage: `url(${klineUrls.week})` }"></div>
+      </el-aside>
+    </el-container>
+  </div>
+
+  <!-- 4. 核心初始化脚本（仅入口逻辑，无业务代码） -->
+  <script>
+    // 从外部文件获取业务逻辑函数
+    const { createApp } = Vue;
+    const app = createApp({
+      setup() {
+        // 1. 获取状态
+        const states = window.createStates();
+        // 2. 获取计算属性
+        const computeds = window.createComputeds();
+        // 3. 获取数据加载器（依赖状态）
+        const dataLoader = window.createDataLoader(states);
+        // 4. 获取事件处理器（依赖状态和数据加载器）
+        const handlers = window.createHandlers(states, dataLoader);
+
+        // 暴露给模板的属性（合并所有模块）
+        return {
+          ...states,
+          ...computeds,
+          ...dataLoader,
+          ...handlers,
+          formatNumber: window.Utils.formatNumber,
+          formatAmount: window.Utils.formatAmount,
+          formatQuoteData: window.Utils.formatQuoteData,
+        };
+      }
+    });
+
+    // 5. 注册全局组件和ElMessage
+    window.registerComponents(app);
+    app.config.globalProperties.$message = ElementPlus.ElMessage;
+
+    // 6. 挂载应用
+    app.use(ElementPlus).mount('#app');
+  </script>
+</body>
+</html>

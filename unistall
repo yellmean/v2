@@ -1,0 +1,8 @@
+#!/bin/sh
+set -x
+
+HERE=$(cd `dirname $0`; pwd)
+
+rm -rf /usr/lib/systemd/system/myak-worker-v2.service
+rm -rf /usr/lib/systemd/system/myak-beat-v2.service
+rm -rf /usr/lib/systemd/system/myak-webui-v2.service
